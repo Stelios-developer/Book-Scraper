@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookScraper — books.toscrape.com</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@1,500;1,600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════
+       TOKENS
+    ═══════════════════════════════════ */
+    :root {
+      --bg:       #0C0C0A;
+      --s1:       #111110;
+      --s2:       #161614;
+      --b1:       #232320;
+      --b2:       #2D2D28;
+      --gold:     #C9A84C;
+      --gold-dim: #8A6E2A;
+      --text:     #E4DFD0;
+      --muted:    #6A6A58;
+      --dim:      #3A3A2E;
+      --green:    #5A7A55;
+      --red:      #8A4040;
+      --radius:   6px;
+      --radius-lg:12px;
+      --mono:     'Space Mono', monospace;
+      --serif:    'Playfair Display', serif;
+      --sans:     'Inter', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .label {
+      font-size: .65rem; font-weight: 500;
+      letter-spacing: .12em; text-transform: uppercase;
+      color: var(--muted);
+    }
+    .gold-italic {
+      font-family: var(--serif);
+      font-style: italic;
+      color: var(--gold);
+    }
+    .mono { font-family: var(--mono); }
+
+    /* ═══════════════════════════════════
+       NAVBAR
+    ═══════════════════════════════════ */
+    nav {
+      position: fixed; inset: 0 0 auto 0; z-index: 200;
+      height: 58px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 32px;
+      border-bottom: 1px solid var(--b1);
+      background: rgba(12,12,10,.93);
+      backdrop-filter: blur(20px);
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 12px;
+      text-decoration: none; color: var(--text);
+    }
+    .nav-mark {
+      width: 30px; height: 30px; border-radius: 6px;
+      border: 1px solid var(--b2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .9rem; background: var(--s1);
+    }
+    .nav-name { font-size: .85rem; font-weight: 600; letter-spacing: .02em; }
+    .nav-name em {
+      font-family: var(--serif); font-style: italic;
+      color: var(--gold); font-weight: 500; margin-left: 3px;
+    }
+    .nav-right { display: flex; align-items: center; gap: 14px; }
+    .nav-badge {
+      font-size: .62rem; font-weight: 500; letter-spacing: .08em;
+      text-transform: uppercase; padding: 4px 10px;
+      border: 1px solid var(--b2); border-radius: 100px;
+      color: var(--muted); display: none;
+    }
+    .nav-badge.show { display: inline-block; color: var(--gold); border-color: var(--gold-dim); }
+
+    /* ═══════════════════════════════════
+       VIEWS
+    ═══════════════════════════════════ */
+    main { margin-top: 58px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ═══════════════════════════════════
+       BUTTONS
+    ═══════════════════════════════════ */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border-radius: var(--radius);
+      font-size: .8rem; font-weight: 500; font-family: var(--sans);
+      cursor: pointer; border: 1px solid transparent;
+      letter-spacing: .03em; transition: all .2s ease;
+      text-decoration: none; line-height: 1;
+    }
+    .btn-gold {
+      background: var(--gold); color: #0C0C0A;
+      border-color: var(--gold); font-weight: 600;
+    }
+    .btn-gold:hover:not(:disabled) { background: #D4B05A; }
+    .btn-gold:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-outline {
+      background: transparent; color: var(--text); border-color: var(--b2);
+    }
+    .btn-outline:hover { border-color: var(--gold); color: var(--gold); }
+    .btn-outline:disabled { opacity: .35; cursor: not-allowed; }
+    .btn-ghost {
+      background: transparent; color: var(--muted);
+      border-color: transparent; padding: 8px 14px;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--b1); }
+    .btn-lg { padding: 13px 28px; font-size: .85rem; }
+
+    /* ═══════════════════════════════════
+       SETUP VIEW
+    ═══════════════════════════════════ */
+    #setup-view { padding: 64px 40px 80px; max-width: 1160px; margin: 0 auto; }
+
+    .hero-card {
+      border: 1px solid var(--b1); border-radius: var(--radius-lg);
+      background: var(--s1); padding: 48px;
+      display: grid; grid-template-columns: 1fr auto;
+      gap: 40px; margin-bottom: 32px;
+      position: relative; overflow: hidden;
+    }
+    .hero-card::before {
+      content: ''; position: absolute; top: 0; right: 0;
+      width: 320px; height: 320px;
+      background: radial-gradient(ellipse at top right, rgba(201,168,76,.055) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-status { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 22px; }
+    .status-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--gold); animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    .hero-h1 {
+      font-size: clamp(2rem, 3.2vw, 2.7rem);
+      font-weight: 700; line-height: 1.1;
+      letter-spacing: -.03em; margin-bottom: 4px;
+    }
+    .hero-desc {
+      font-size: .875rem; color: var(--muted); line-height: 1.75;
+      max-width: 520px; margin: 18px 0 30px;
+    }
+    .hero-desc strong { color: var(--text); font-weight: 500; }
+
+    .hero-meta { display: flex; flex-direction: column; gap: 9px; min-width: 195px; }
+    .meta-card {
+      border: 1px solid var(--b1); border-radius: 8px;
+      background: var(--s2); padding: 13px 16px;
+    }
+    .meta-card .label { display: block; margin-bottom: 5px; }
+    .meta-card .meta-val { font-size: .82rem; font-weight: 500; color: var(--text); }
+
+    .sec-label {
+      font-size: .6rem; font-weight: 600; letter-spacing: .15em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 12px; display: block;
+    }
+
+    .cats-panel { margin-bottom: 28px; }
+    .cats-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 13px;
+    }
+    .cats-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 7px;
+    }
+    .cat-pill {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 13px;
+      border: 1px solid var(--b1); border-radius: var(--radius);
+      background: var(--s1); cursor: pointer;
+      transition: all .18s ease; user-select: none;
+    }
+    .cat-pill:hover { border-color: var(--b2); }
+    .cat-pill.on { border-color: var(--gold-dim); background: rgba(201,168,76,.055); }
+    .cat-check {
+      width: 14px; height: 14px; border-radius: 3px;
+      border: 1px solid var(--b2); background: var(--s2);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: all .18s;
+      font-size: .55rem; color: transparent;
+    }
+    .cat-pill.on .cat-check { background: var(--gold); border-color: var(--gold); color: #0C0C0A; }
+    .cat-name { font-size: .78rem; color: var(--muted); transition: color .18s; }
+    .cat-pill.on .cat-name { color: var(--text); }
+
+    .start-row { display: flex; align-items: center; gap: 16px; }
+    .sel-note { font-size: .75rem; color: var(--muted); }
+    .sel-note strong { color: var(--gold); }
+
+    /* ═══════════════════════════════════
+       PROGRESS VIEW
+    ═══════════════════════════════════ */
+    #progress-view {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: calc(100vh - 58px); padding: 40px;
+    }
+    .prog-wrap { width: 100%; max-width: 540px; }
+
+    .term-bar {
+      background: var(--s2); border: 1px solid var(--b1);
+      border-bottom: none; border-radius: 8px 8px 0 0;
+      padding: 10px 16px;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .term-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .term-title {
+      font-family: var(--mono); font-size: .68rem;
+      color: var(--muted); margin-left: 6px; letter-spacing: .05em;
+    }
+
+    .prog-body {
+      background: var(--s1); border: 1px solid var(--b1);
+      border-radius: 0 0 8px 8px; padding: 32px; text-align: center;
+    }
+
+    .spin-ring {
+      width: 52px; height: 52px; border-radius: 50%;
+      border: 1.5px solid var(--b2); border-top-color: var(--gold);
+      animation: spin 1.2s linear infinite; margin: 0 auto 26px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .prog-h { font-size: 1.35rem; font-weight: 600; margin-bottom: 6px; letter-spacing: -.02em; }
+    .prog-h em { font-family: var(--serif); color: var(--gold); }
+    .prog-p { font-size: .78rem; color: var(--muted); margin-bottom: 26px; line-height: 1.65; }
+
+    .prog-track {
+      background: var(--s2); border: 1px solid var(--b1);
+      border-radius: 100px; height: 3px; overflow: hidden; margin-bottom: 8px;
+    }
+    .prog-fill { height: 100%; background: var(--gold); border-radius: 100px; transition: width .6s ease; }
+    .prog-pct { font-family: var(--mono); font-size: .67rem; color: var(--muted); margin-bottom: 22px; }
+
+    .prog-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 18px; }
+    .ps-card {
+      border: 1px solid var(--b1); border-radius: var(--radius);
+      background: var(--s2); padding: 14px; text-align: center;
+    }
+    .ps-val { font-family: var(--mono); font-size: 1.35rem; font-weight: 700; color: var(--gold); }
+    .ps-lbl { font-size: .58rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+
+    .prog-cur {
+      border: 1px solid var(--b1); border-radius: var(--radius);
+      background: var(--s2); padding: 11px 15px;
+      font-family: var(--mono); font-size: .7rem; color: var(--muted); text-align: left;
+    }
+    .cur-key { color: var(--gold-dim); }
+    .cur-val { color: var(--text); }
+
+    /* ═══════════════════════════════════
+       RESULTS VIEW
+    ═══════════════════════════════════ */
+    #results-view { padding: 28px 36px; max-width: 1700px; margin: 0 auto; }
+
+    .res-hdr {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap; margin-bottom: 26px;
+      padding-bottom: 22px; border-bottom: 1px solid var(--b1);
+    }
+    .res-hdr-left .label { margin-bottom: 7px; display: block; }
+    .res-title { font-size: 1.55rem; font-weight: 700; letter-spacing: -.03em; }
+    .res-title em { font-family: var(--serif); color: var(--gold); }
+    .res-hdr-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .stats-row {
+      display: grid; grid-template-columns: repeat(4,1fr);
+      gap: 11px; margin-bottom: 18px;
+    }
+    @media(max-width:900px){ .stats-row{grid-template-columns:repeat(2,1fr)} }
+
+    .stat-card {
+      border: 1px solid var(--b1); border-radius: var(--radius-lg);
+      background: var(--s1); padding: 20px 22px; transition: border-color .2s;
+    }
+    .stat-card:hover { border-color: var(--b2); }
+    .stat-card .label { display: block; margin-bottom: 9px; }
+    .stat-num { font-family: var(--mono); font-size: 1.55rem; font-weight: 700; color: var(--gold); letter-spacing: -.02em; }
+    .stat-sub { font-size: .7rem; color: var(--muted); margin-top: 4px; }
+
+    .charts-row {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 11px; margin-bottom: 18px;
+    }
+    @media(max-width:800px){ .charts-row{grid-template-columns:1fr} }
+
+    .chart-card {
+      border: 1px solid var(--b1); border-radius: var(--radius-lg);
+      background: var(--s1); padding: 22px;
+    }
+    .chart-card .label { display: block; margin-bottom: 15px; }
+
+    .main-grid {
+      display: grid; grid-template-columns: 245px 1fr;
+      gap: 14px; align-items: start;
+    }
+    @media(max-width:900px){ .main-grid{grid-template-columns:1fr} }
+
+    .sidebar {
+      border: 1px solid var(--b1); border-radius: var(--radius-lg);
+      background: var(--s1); padding: 20px;
+      position: sticky; top: 72px;
+    }
+    .sb-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--b1);
+    }
+    .sb-title { font-size: .82rem; font-weight: 600; }
+    .sb-clear { background: none; border: none; cursor: pointer; font-size: .68rem; color: var(--gold-dim); font-family: var(--sans); }
+    .sb-clear:hover { color: var(--gold); }
+
+    .fg { margin-bottom: 16px; }
+    .fg .label { display: block; margin-bottom: 7px; }
+
+    .f-input {
+      width: 100%; padding: 9px 11px;
+      background: var(--s2); border: 1px solid var(--b1);
+      border-radius: var(--radius); color: var(--text);
+      font-family: var(--sans); font-size: .78rem;
+      transition: border-color .2s; outline: none;
+    }
+    .f-input:focus { border-color: var(--gold-dim); }
+    select.f-input { cursor: pointer; }
+
+    .price-row { display: flex; gap: 7px; align-items: center; }
+    .price-row input { flex: 1; }
+    .price-row span { color: var(--dim); font-size: .8rem; }
+
+    .star-row { display: flex; gap: 4px; }
+    .star-btn {
+      flex: 1; padding: 7px 2px; text-align: center;
+      background: var(--s2); border: 1px solid var(--b1);
+      border-radius: var(--radius); color: var(--muted);
+      font-size: .66rem; cursor: pointer; transition: all .18s; font-family: var(--sans);
+    }
+    .star-btn:hover, .star-btn.on {
+      background: rgba(201,168,76,.08); border-color: var(--gold-dim); color: var(--gold);
+    }
+
+    .tog-row { display: flex; align-items: center; justify-content: space-between; }
+    .tog-row .label { margin: 0; }
+    .toggle { position: relative; width: 38px; height: 20px; }
+    .toggle input { display: none; }
+    .tog-sl {
+      position: absolute; inset: 0; border-radius: 100px;
+      background: var(--b2); cursor: pointer; transition: background .2s;
+    }
+    .tog-sl::before {
+      content:''; position: absolute; width: 14px; height: 14px;
+      background: var(--muted); border-radius: 50%; top: 3px; left: 3px; transition: all .2s;
+    }
+    .toggle input:checked + .tog-sl { background: rgba(201,168,76,.2); }
+    .toggle input:checked + .tog-sl::before { transform: translateX(18px); background: var(--gold); }
+
+    .books-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 13px; flex-wrap: wrap; gap: 10px;
+    }
+    .books-count { font-size: .76rem; color: var(--muted); }
+    .books-count strong { color: var(--text); font-weight: 500; }
+    select.sort-sel {
+      padding: 8px 12px; background: var(--s2); border: 1px solid var(--b1);
+      border-radius: var(--radius); color: var(--text);
+      font-family: var(--sans); font-size: .76rem; cursor: pointer; outline: none;
+    }
+    select.sort-sel:focus { border-color: var(--gold-dim); }
+
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 11px;
+    }
+
+    .book-card {
+      border: 1px solid var(--b1); border-radius: var(--radius-lg);
+      background: var(--s1); overflow: hidden;
+      transition: border-color .2s, transform .2s;
+      display: flex; flex-direction: column;
+    }
+    .book-card:hover { border-color: var(--b2); transform: translateY(-3px); }
+
+    .book-img {
+      position: relative; aspect-ratio: 2/3; overflow: hidden; background: var(--s2);
+    }
+    .book-img img {
+      width: 100%; height: 100%; object-fit: cover;
+      transition: transform .35s ease; filter: brightness(.9) saturate(.75);
+    }
+    .book-card:hover .book-img img { transform: scale(1.05); filter: brightness(1) saturate(1); }
+    .book-img-ph {
+      width: 100%; height: 100%; display: none;
+      align-items: center; justify-content: center; font-size: 2.5rem;
+      background: linear-gradient(135deg, var(--s2), var(--b1)); color: var(--dim);
+    }
+    .book-star {
+      position: absolute; top: 8px; right: 8px;
+      font-family: var(--mono); font-size: .62rem;
+      background: rgba(12,12,10,.88); color: var(--gold);
+      padding: 3px 7px; border-radius: 4px; border: 1px solid var(--gold-dim);
+    }
+
+    .book-body { padding: 12px; flex: 1; display: flex; flex-direction: column; }
+    .book-cat {
+      font-size: .57rem; font-weight: 600; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 5px;
+    }
+    .book-title {
+      font-size: .78rem; font-weight: 500; line-height: 1.45; color: var(--text);
+      flex: 1; display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 10px;
+    }
+    .book-ft { display: flex; align-items: center; justify-content: space-between; }
+    .book-price { font-family: var(--mono); font-size: .85rem; font-weight: 700; color: var(--gold); }
+    .book-stock {
+      font-size: .57rem; font-weight: 600; letter-spacing: .08em;
+      text-transform: uppercase; padding: 3px 7px; border-radius: 100px;
+    }
+    .st-in  { border: 1px solid var(--green); color: var(--green); }
+    .st-out { border: 1px solid var(--red);   color: var(--red); }
+    .book-lnk {
+      display: block; margin-top: 9px; padding: 7px;
+      border: 1px solid var(--b2); border-radius: var(--radius);
+      color: var(--muted); font-size: .7rem; font-weight: 500;
+      text-align: center; text-decoration: none; transition: all .2s; letter-spacing: .03em;
+    }
+    .book-lnk:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+    .pag {
+      display: flex; align-items: center; justify-content: center;
+      gap: 5px; margin-top: 30px; flex-wrap: wrap;
+    }
+    .pg-btn {
+      width: 33px; height: 33px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--s1); border: 1px solid var(--b1); border-radius: var(--radius);
+      cursor: pointer; font-size: .76rem; color: var(--muted);
+      transition: all .18s; font-family: var(--sans);
+    }
+    .pg-btn:hover:not(:disabled) { border-color: var(--b2); color: var(--text); }
+    .pg-btn.on { border-color: var(--gold-dim); color: var(--gold); background: rgba(201,168,76,.07); }
+    .pg-btn:disabled { opacity: .3; cursor: not-allowed; }
+    .pg-dots { color: var(--dim); padding: 0 3px; font-size: .8rem; }
+
+    .empty {
+      grid-column: 1/-1; text-align: center;
+      padding: 60px 20px; color: var(--muted);
+    }
+    .empty .ei { font-size: 2.5rem; margin-bottom: 14px; opacity: .35; }
+    .empty h3 { font-size: 1rem; color: var(--text); margin-bottom: 6px; font-weight: 500; }
+    .empty p { font-size: .78rem; }
+
+    @keyframes sk { from{opacity:.4} to{opacity:.75} }
+    .sk { background: var(--s2); border-radius: 4px; animation: sk 1.2s ease-in-out infinite alternate; }
+    .sk-card { border: 1px solid var(--b1); border-radius: var(--radius-lg); overflow: hidden; background: var(--s1); }
+    .sk-img { aspect-ratio: 2/3; }
+    .sk-body { padding: 12px; }
+    .sk-ln { height: 10px; margin-bottom: 7px; }
+
+    .toast-shelf { position: fixed; bottom: 22px; right: 22px; z-index: 999; display: flex; flex-direction: column; gap: 7px; }
+    .toast {
+      background: var(--s2); border: 1px solid var(--b2);
+      border-radius: 8px; padding: 11px 15px; font-size: .76rem;
+      display: flex; align-items: center; gap: 9px;
+      animation: tIn .25s ease; max-width: 300px; color: var(--text);
+    }
+    @keyframes tIn { from{transform:translateX(100%);opacity:0} to{transform:none;opacity:1} }
+    .toast.tOut { transform: translateX(110%); opacity: 0; transition: all .25s; }
+    .toast.t-ok  { border-left: 2px solid var(--green); }
+    .toast.t-err { border-left: 2px solid var(--red); }
+    .toast.t-inf { border-left: 2px solid var(--gold-dim); }
+
+    @media(max-width:600px){
+      #setup-view { padding: 32px 20px 60px; }
+      .hero-card { grid-template-columns: 1fr; padding: 28px; }
+      .hero-meta { flex-direction: row; flex-wrap: wrap; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      .books-grid { grid-template-columns: repeat(2,1fr); }
+      .prog-stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-brand" href="#">
+    <div class="nav-mark">📚</div>
+    <span class="nav-name">Book<em>Scraper</em></span>
+  </a>
+  <div class="nav-right">
+    <span class="nav-badge" id="nav-badge">0 books</span>
+  </div>
+</nav>
+
+<main>
+
+<!-- ══════════ SETUP ══════════ -->
+<div id="setup-view" class="view active">
+  <div class="hero-card">
+    <div>
+      <div class="hero-status">
+        <div class="status-dot"></div>
+        <span class="label">Web Scraper · Python + Flask</span>
+      </div>
+      <h1 class="hero-h1">
+        Scrape Books from<br>
+        <span class="gold-italic">books.toscrape.com</span>
+      </h1>
+      <p class="hero-desc">
+        Automated collection and analysis of book data from the web.
+        Επίλεξε κατηγορίες, τρέξε scraping σε <strong>real-time</strong>,
+        και εξήγαγε τα αποτελέσματα σε <strong>CSV</strong> ή <strong>JSON</strong>.
+        Referenced against the <strong>BeautifulSoup</strong> framework.
+      </p>
+      <button class="btn btn-gold btn-lg" id="load-btn" onclick="loadCategories()">
+        Load Categories →
+      </button>
+    </div>
+    <div class="hero-meta">
+      <div class="meta-card">
+        <span class="label">Scraping Engine</span>
+        <div class="meta-val">BeautifulSoup · lxml</div>
+      </div>
+      <div class="meta-card">
+        <span class="label">Data Source</span>
+        <div class="meta-val">books.toscrape.com</div>
+      </div>
+      <div class="meta-card">
+        <span class="label">Export Formats</span>
+        <div class="meta-val">CSV · JSON</div>
+      </div>
+      <div class="meta-card">
+        <span class="label">Deliverable</span>
+        <div class="meta-val">Full Dataset + UI</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cats-panel" id="cat-panel" style="display:none">
+    <div style="border:1px solid var(--b1);border-radius:var(--radius-lg);background:var(--s1);padding:26px;margin-bottom:22px">
+      <div class="cats-hdr">
+        <span class="sec-label">Categories · <span id="cat-total">0</span> found</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" style="font-size:.7rem" onclick="selectAll()">Select All</button>
+          <button class="btn btn-ghost" style="font-size:.7rem" onclick="deselectAll()">Clear</button>
+        </div>
+      </div>
+      <div class="cats-grid" id="cat-grid"></div>
+    </div>
+    <div class="start-row">
+      <button class="btn btn-gold btn-lg" id="start-btn" onclick="startScraping()" disabled>
+        Run Scraper →
+      </button>
+      <span class="sel-note"><strong id="sel-count">0</strong> categories selected</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PROGRESS ══════════ -->
+<div id="progress-view" class="view">
+  <div class="prog-wrap">
+    <div class="term-bar">
+      <div class="term-dot" style="background:#C0392B"></div>
+      <div class="term-dot" style="background:#D4AC0D"></div>
+      <div class="term-dot" style="background:#27AE60"></div>
+      <span class="term-title mono">bookscraper.py — running</span>
+    </div>
+    <div class="prog-body">
+      <div class="spin-ring"></div>
+      <h2 class="prog-h">Scraping <em>in progress</em></h2>
+      <p class="prog-p">Collecting book data from books.toscrape.com<br>Please wait while the scraper runs.</p>
+      <div class="prog-track">
+        <div class="prog-fill" id="prog-fill" style="width:0%"></div>
+      </div>
+      <p class="prog-pct mono" id="prog-pct">initializing...</p>
+      <div class="prog-stats">
+        <div class="ps-card"><div class="ps-val" id="pc-books">0</div><div class="ps-lbl">Books</div></div>
+        <div class="ps-card"><div class="ps-val" id="pc-cats">0</div><div class="ps-lbl">Categories</div></div>
+        <div class="ps-card"><div class="ps-val" id="pc-time">0s</div><div class="ps-lbl">Elapsed</div></div>
+      </div>
+      <div class="prog-cur mono" id="prog-cur">
+        <span class="cur-key">status</span> &gt; <span class="cur-val">waiting...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ RESULTS ══════════ -->
+<div id="results-view" class="view">
+  <div class="res-hdr">
+    <div class="res-hdr-left">
+      <span class="label">Results</span>
+      <h2 class="res-title">Book <em>Dataset</em></h2>
+    </div>
+    <div class="res-hdr-right">
+      <button class="btn btn-ghost" onclick="showView('setup')">← New Scrape</button>
+      <button class="btn btn-outline" onclick="doExport('csv')">↓ CSV</button>
+      <button class="btn btn-outline" onclick="doExport('json')">↓ JSON</button>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="label">Total Books</span>
+      <div class="stat-num" id="s-total">—</div>
+      <div class="stat-sub">scraped entries</div>
+    </div>
+    <div class="stat-card">
+      <span class="label">Avg. Price</span>
+      <div class="stat-num" id="s-price">—</div>
+      <div class="stat-sub">across all categories</div>
+    </div>
+    <div class="stat-card">
+      <span class="label">Avg. Rating</span>
+      <div class="stat-num" id="s-rating">—</div>
+      <div class="stat-sub">out of 5 stars</div>
+    </div>
+    <div class="stat-card">
+      <span class="label">In Stock</span>
+      <div class="stat-num" id="s-stock">—</div>
+      <div class="stat-sub">available now</div>
+    </div>
+  </div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <span class="label">Rating Distribution</span>
+      <canvas id="rating-chart" height="150"></canvas>
+    </div>
+    <div class="chart-card">
+      <span class="label">Top 10 Categories</span>
+      <canvas id="cat-chart" height="150"></canvas>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="sidebar">
+      <div class="sb-hdr">
+        <span class="sb-title">Filters</span>
+        <button class="sb-clear" onclick="clearFilters()">reset</button>
+      </div>
+      <div class="fg">
+        <span class="label">Search</span>
+        <input class="f-input" id="f-search" type="text" placeholder="Book title..." oninput="debounce()">
+      </div>
+      <div class="fg">
+        <span class="label">Category</span>
+        <select class="f-input" id="f-cat" onchange="applyFilters()">
+          <option value="">All categories</option>
+        </select>
+      </div>
+      <div class="fg">
+        <span class="label">Price Range (£)</span>
+        <div class="price-row">
+          <input class="f-input" id="f-minp" type="number" placeholder="0" min="0" step="0.01" onchange="applyFilters()">
+          <span>—</span>
+          <input class="f-input" id="f-maxp" type="number" placeholder="∞" min="0" step="0.01" onchange="applyFilters()">
+        </div>
+      </div>
+      <div class="fg">
+        <span class="label">Min. Rating</span>
+        <div class="star-row" id="star-row">
+          <button class="star-btn on" data-r="0" onclick="setRating(0)">All</button>
+          <button class="star-btn" data-r="1" onclick="setRating(1)">1★</button>
+          <button class="star-btn" data-r="2" onclick="setRating(2)">2★</button>
+          <button class="star-btn" data-r="3" onclick="setRating(3)">3★</button>
+          <button class="star-btn" data-r="4" onclick="setRating(4)">4★</button>
+          <button class="star-btn" data-r="5" onclick="setRating(5)">5★</button>
+        </div>
+      </div>
+      <div class="fg">
+        <div class="tog-row">
+          <span class="label">In Stock Only</span>
+          <label class="toggle">
+            <input type="checkbox" id="f-stock" onchange="applyFilters()">
+            <span class="tog-sl"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="books-bar">
+        <div class="books-count"><strong id="f-count">0</strong> books found</div>
+        <select class="sort-sel" id="f-sort" onchange="applyFilters()">
+          <option value="title">Title A→Z</option>
+          <option value="price_asc">Price ↑</option>
+          <option value="price_desc">Price ↓</option>
+          <option value="rating_desc">Rating ↓</option>
+          <option value="rating_asc">Rating ↑</option>
+        </select>
+      </div>
+      <div class="books-grid" id="books-grid"></div>
+      <div class="pag" id="pag"></div>
+    </div>
+  </div>
+</div>
+
+</main>
+<div class="toast-shelf" id="toasts"></div>
+
+<script>
+const S = {
+  categories:[], selected:new Set(),
+  page:1, pages:1, minRating:0,
+  evtSrc:null, startTs:null, timer:null,
+  dTmr:null, rChart:null, cChart:null,
+  sseCompleted:false,   // guard: prevents pollStatus after normal SSE close
+  polling:false         // guard: prevents duplicate pollStatus intervals
+};
+
+function showView(n) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(n+'-view').classList.add('active');
+}
+
+function toast(msg,type='inf',ms=3500) {
+  const shelf=document.getElementById('toasts');
+  const t=document.createElement('div');
+  const ic={ok:'·',err:'×',inf:'→'};
+  t.className=`toast t-${type}`;
+  t.innerHTML=`<span style="color:var(--gold);font-family:var(--mono)">${ic[type]||'·'}</span> ${msg}`;
+  shelf.appendChild(t);
+  setTimeout(()=>{t.classList.add('tOut');setTimeout(()=>t.remove(),260);},ms);
+}
+
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+async function loadCategories() {
+  const btn=document.getElementById('load-btn');
+  btn.disabled=true; btn.textContent='Loading...';
+  try {
+    const d=await(await fetch('/api/categories')).json();
+    if(d.error) throw new Error(d.error);
+    S.categories=d.categories;
+    document.getElementById('cat-total').textContent=d.count;
+    renderCats();
+    document.getElementById('cat-panel').style.display='';
+    toast(`${d.count} categories found`,'ok');
+    btn.textContent='Refresh →'; btn.disabled=false;
+  } catch(e) {
+    toast('Error: '+e.message,'err');
+    btn.textContent='Load Categories →'; btn.disabled=false;
+  }
+}
+
+function renderCats() {
+  document.getElementById('cat-grid').innerHTML=S.categories.map((c,i)=>`
+    <div class="cat-pill ${S.selected.has(i)?'on':''}" onclick="toggleCat(${i})">
+      <div class="cat-check">${S.selected.has(i)?'✓':''}</div>
+      <span class="cat-name">${esc(c.name)}</span>
+    </div>`).join('');
+  updSel();
+}
+function toggleCat(i){S.selected.has(i)?S.selected.delete(i):S.selected.add(i);renderCats();}
+function selectAll(){S.categories.forEach((_,i)=>S.selected.add(i));renderCats();}
+function deselectAll(){S.selected.clear();renderCats();}
+function updSel(){
+  const n=S.selected.size;
+  document.getElementById('sel-count').textContent=n;
+  document.getElementById('start-btn').disabled=n===0;
+}
+
+async function startScraping() {
+  const cats=[...S.selected].map(i=>S.categories[i]);
+  if(!cats.length){toast('Select at least one category','err');return;}
+  try {
+    const d=await(await fetch('/api/scrape',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({categories:cats})
+    })).json();
+    if(d.error) throw new Error(d.error);
+    // Reset all scraping guards for a clean run
+    S.sseCompleted=false;
+    S.polling=false;
+    showView('progress');
+    S.startTs=Date.now(); startTimer(); connectSSE(cats.length);
+  } catch(e){toast('Error: '+e.message,'err');}
+}
+
+function startTimer(){
+  if(S.timer) clearInterval(S.timer);
+  S.timer=setInterval(()=>{
+    const s=Math.floor((Date.now()-S.startTs)/1000);
+    const el=document.getElementById('pc-time');
+    if(el) el.textContent=s<60?s+'s':Math.floor(s/60)+'m'+(s%60)+'s';
+  },1000);
+}
+
+function connectSSE(total){
+  if(S.evtSrc) S.evtSrc.close();
+  S.sseCompleted = false;  // reset guard
+  S.evtSrc=new EventSource('/api/events');
+
+  S.evtSrc.onmessage=e=>{
+    let ev;
+    try { ev=JSON.parse(e.data); } catch { return; }
+
+    if(ev.type==='progress'){
+      const pct=Math.round(ev.progress/total*100);
+      document.getElementById('prog-fill').style.width=pct+'%';
+      document.getElementById('prog-pct').textContent=`category ${ev.progress+1}/${total} — ${pct}%`;
+      document.getElementById('prog-cur').innerHTML=`<span class="cur-key">scraping</span> &gt; <span class="cur-val">${esc(ev.current)}</span>`;
+      document.getElementById('pc-cats').textContent=ev.progress;
+      document.getElementById('pc-books').textContent=ev.books_found;
+    }
+    if(ev.type==='category_done'){
+      const pct=Math.round(ev.progress/total*100);
+      document.getElementById('prog-fill').style.width=pct+'%';
+      document.getElementById('prog-pct').textContent=`✓ ${esc(ev.category)} — +${ev.books_in_category} books (${ev.total_books} total)`;
+      document.getElementById('pc-cats').textContent=ev.progress;
+      document.getElementById('pc-books').textContent=ev.total_books;
+      const nb=document.getElementById('nav-badge');
+      nb.textContent=ev.total_books+' books'; nb.classList.add('show');
+    }
+    if(ev.type==='done'){
+      S.sseCompleted=true;   // mark as complete BEFORE closing
+      clearInterval(S.timer);
+      document.getElementById('prog-fill').style.width='100%';
+      document.getElementById('prog-pct').textContent='complete.';
+      document.getElementById('prog-cur').innerHTML=`<span class="cur-key">done</span> &gt; <span class="cur-val">${ev.total_books} books collected</span>`;
+      S.evtSrc.close();
+      toast(`${ev.total_books} books collected`,'ok');
+      setTimeout(loadResults,900);
+    }
+    if(ev.type==='error'){
+      S.sseCompleted=true;   // stop fallback polling too
+      clearInterval(S.timer); S.evtSrc.close();
+      toast('Error: '+ev.message,'err'); showView('setup');
+    }
+  };
+
+  // onerror fires when server closes the SSE connection (incl. after 'done').
+  // Guard with sseCompleted to avoid starting pollStatus unnecessarily.
+  S.evtSrc.onerror=()=>{
+    if(!S.sseCompleted) pollStatus(total);
+  };
+}
+
+async function pollStatus(total){
+  if(S.polling) return;   // prevent duplicate intervals
+  S.polling=true;
+  if(S.evtSrc) S.evtSrc.close();
+  const pid=setInterval(async()=>{
+    try {
+      const d=await(await fetch('/api/status')).json();
+      const pct=total>0?Math.round(d.progress/total*100):0;
+      document.getElementById('prog-fill').style.width=pct+'%';
+      document.getElementById('pc-books').textContent=d.books_found;
+      document.getElementById('pc-cats').textContent=d.progress;
+      if(d.current_category)
+        document.getElementById('prog-cur').innerHTML=`<span class="cur-key">scraping</span> &gt; <span class="cur-val">${esc(d.current_category)}</span>`;
+      if(d.completed){
+        clearInterval(pid); clearInterval(S.timer); S.polling=false;
+        toast(`${d.books_found} books collected`,'ok'); loadResults();
+      }
+      if(d.error){
+        clearInterval(pid); S.polling=false;
+        toast('Error: '+d.error,'err'); showView('setup');
+      }
+    } catch(e) {
+      // Network error during polling — keep trying silently
+    }
+  },2000);
+}
+
+async function loadResults(){
+  showView('results'); S.page=1;
+  await Promise.all([loadBooks(),loadStats()]);
+}
+
+async function loadStats(){
+  try {
+    const d=await(await fetch('/api/stats')).json();
+    if(!d.total) return;
+    document.getElementById('s-total').textContent=d.total.toLocaleString();
+    document.getElementById('s-price').textContent='£'+d.avg_price;
+    document.getElementById('s-rating').textContent=d.avg_rating+' / 5';
+    document.getElementById('s-stock').textContent=d.in_stock.toLocaleString();
+    // Use all_categories (full list) for the filter dropdown
+    const sel=document.getElementById('f-cat');
+    sel.innerHTML='<option value="">All categories</option>';
+    (d.all_categories||d.top_categories||[]).forEach(([n,c])=>{
+      sel.innerHTML+=`<option value="${esc(n)}">${esc(n)} (${c})</option>`;
+    });
+    buildCharts(d);
+  } catch(e) {
+    toast('Failed to load stats','err');
+  }
+}
+
+function buildCharts(d){
+  const tc='#6A6A58',gc='#232320';
+  const rd=d.rating_distribution||{};
+  if(S.rChart) S.rChart.destroy();
+  S.rChart=new Chart(document.getElementById('rating-chart').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:['1★','2★','3★','4★','5★'],
+      datasets:[{
+        data:['1','2','3','4','5'].map(k=>rd[k]||0),
+        backgroundColor:['rgba(138,64,64,.7)','rgba(178,120,50,.7)','rgba(201,168,76,.55)','rgba(90,122,85,.7)','rgba(70,140,90,.7)'],
+        borderColor:['#8A4040','#B27832','#C9A84C','#5A7A55','#46885A'],
+        borderWidth:1,borderRadius:5
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:tc},grid:{color:gc}},y:{ticks:{color:tc},grid:{color:gc}}}}
+  });
+  if(S.cChart) S.cChart.destroy();
+  const cats=d.top_categories||[];
+  S.cChart=new Chart(document.getElementById('cat-chart').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:cats.map(([n])=>n.length>18?n.slice(0,16)+'…':n),
+      datasets:[{
+        data:cats.map(([,c])=>c),
+        backgroundColor:'rgba(201,168,76,.55)',
+        borderColor:'#C9A84C',borderWidth:1,borderRadius:5
+      }]
+    },
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:tc},grid:{color:gc}},y:{ticks:{color:tc,font:{size:10}},grid:{display:false}}}}
+  });
+}
+
+async function loadBooks(){
+  const grid=document.getElementById('books-grid');
+  grid.innerHTML=Array(8).fill(0).map(()=>`
+    <div class="sk-card">
+      <div class="sk sk-img"></div>
+      <div class="sk-body">
+        <div class="sk sk-ln" style="width:45%;margin-bottom:6px"></div>
+        <div class="sk sk-ln" style="width:90%;margin-bottom:6px"></div>
+        <div class="sk sk-ln" style="width:65%"></div>
+      </div>
+    </div>`).join('');
+  try {
+    const p=new URLSearchParams({
+      search:document.getElementById('f-search')?.value||'',
+      category:document.getElementById('f-cat')?.value||'',
+      min_price:document.getElementById('f-minp')?.value||0,
+      max_price:document.getElementById('f-maxp')?.value||9999,
+      min_rating:S.minRating,
+      in_stock:document.getElementById('f-stock')?.checked||false,
+      sort:document.getElementById('f-sort')?.value||'title',
+      page:S.page,per_page:24
+    });
+    const d=await(await fetch('/api/books?'+p)).json();
+    S.pages=d.pages;
+    document.getElementById('f-count').textContent=d.total.toLocaleString();
+    grid.innerHTML=d.books.length
+      ?d.books.map(bookCard).join('')
+      :`<div class="empty"><div class="ei">○</div><h3>No books found</h3><p>Try adjusting your filters.</p></div>`;
+    buildPag();
+  } catch(e) {
+    grid.innerHTML=`<div class="empty"><div class="ei">⚠</div><h3>Failed to load books</h3><p>Check that the server is running.</p></div>`;
+    toast('Failed to load books','err');
+  }
+}
+
+function bookCard(b){
+  const sc=b.in_stock?'st-in':'st-out',st=b.in_stock?'In Stock':'Out of Stock';
+  return `<div class="book-card">
+    <div class="book-img">
+      <img src="${esc(b.image)}" alt="${esc(b.title)}" loading="lazy"
+        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <div class="book-img-ph">📖</div>
+      <div class="book-star mono">★ ${b.rating}</div>
+    </div>
+    <div class="book-body">
+      <div class="book-cat">${esc(b.category)}</div>
+      <div class="book-title" title="${esc(b.title)}">${esc(b.title)}</div>
+      <div class="book-ft">
+        <span class="book-price">${esc(b.price_display)}</span>
+        <span class="book-stock ${sc}">${st}</span>
+      </div>
+      <a href="${esc(b.url)}" target="_blank" rel="noopener" class="book-lnk">Open →</a>
+    </div>
+  </div>`;
+}
+
+function buildPag(){
+  const p=document.getElementById('pag');
+  if(S.pages<=1){p.innerHTML='';return;}
+  const cur=S.page,tot=S.pages,lo=Math.max(1,cur-2),hi=Math.min(tot,cur+2);
+  let pgs=[];
+  if(lo>1){pgs.push(`<button class="pg-btn" onclick="goPage(1)">1</button>`);if(lo>2)pgs.push(`<span class="pg-dots">…</span>`);}
+  for(let i=lo;i<=hi;i++)pgs.push(`<button class="pg-btn ${i===cur?'on':''}" onclick="goPage(${i})">${i}</button>`);
+  if(hi<tot){if(hi<tot-1)pgs.push(`<span class="pg-dots">…</span>`);pgs.push(`<button class="pg-btn" onclick="goPage(${tot})">${tot}</button>`);}
+  p.innerHTML=`<button class="pg-btn" onclick="goPage(${cur-1})" ${cur===1?'disabled':''}>←</button>`+pgs.join('')+`<button class="pg-btn" onclick="goPage(${cur+1})" ${cur===tot?'disabled':''}>→</button>`;
+}
+function goPage(n){if(n<1||n>S.pages)return;S.page=n;loadBooks();window.scrollTo({top:0,behavior:'smooth'});}
+
+function debounce(){clearTimeout(S.dTmr);S.dTmr=setTimeout(()=>{S.page=1;loadBooks();},360);}
+function applyFilters(){S.page=1;loadBooks();}
+function setRating(r){
+  S.minRating=r;
+  document.querySelectorAll('.star-btn').forEach(b=>b.classList.toggle('on',+b.dataset.r===r));
+  applyFilters();
+}
+function clearFilters(){
+  document.getElementById('f-search').value='';
+  document.getElementById('f-cat').value='';
+  document.getElementById('f-minp').value='';
+  document.getElementById('f-maxp').value='';
+  document.getElementById('f-stock').checked=false;
+  document.getElementById('f-sort').value='title';
+  S.minRating=0;
+  document.querySelectorAll('.star-btn').forEach(b=>b.classList.toggle('on',+b.dataset.r===0));
+  S.page=1;loadBooks();
+}
+
+function doExport(fmt){window.open('/api/export/'+fmt,'_blank');toast('Export started','ok');}
+</script>
+</body>
+</html>
