@@ -304,13 +304,14 @@ def get_status():
 def get_books():
     search = request.args.get("search", "").lower().strip()
     category = request.args.get("category", "").strip()
-    min_price = float(request.args.get("min_price", 0) or 0)
-    max_price = float(request.args.get("max_price", 9999) or 9999)
-    min_rating = int(request.args.get("min_rating", 0) or 0)
+    # type= falls back to the default when a value is missing or not a number
+    min_price = request.args.get("min_price", 0.0, type=float)
+    max_price = request.args.get("max_price", 9999.0, type=float)
+    min_rating = request.args.get("min_rating", 0, type=int)
     in_stock_only = request.args.get("in_stock", "").lower() == "true"
     sort_by = request.args.get("sort", "title")
-    page = max(1, int(request.args.get("page", 1) or 1))
-    per_page = min(100, max(1, int(request.args.get("per_page", 24) or 24)))
+    page = max(1, request.args.get("page", 1, type=int))
+    per_page = min(100, max(1, request.args.get("per_page", 24, type=int)))
 
     with state.lock:
         filtered = list(state.books)
