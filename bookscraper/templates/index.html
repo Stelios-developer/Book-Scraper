@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookScraper — books.toscrape.com</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@1,500;1,600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="/static/shared/styles.css" />
+</head>
+<body>
+
+<nav>
+  <a class="nav-brand" href="#">
+    <div class="nav-mark">📚</div>
+    <span class="nav-name">Book<em>Scraper</em></span>
+  </a>
+  <div class="nav-right">
+    <span class="nav-badge" id="nav-badge">0 books</span>
+  </div>
+</nav>
+
+<main>
+
+<!-- ══════════ SETUP ══════════ -->
+<div id="setup-view" class="view active">
+  <div class="hero-card">
+    <div>
+      <div class="hero-status">
+        <div class="status-dot"></div>
+        <span class="label">Web Scraper · Python + Flask</span>
+      </div>
+      <h1 class="hero-h1">
+        Scrape Books from<br>
+        <span class="gold-italic">books.toscrape.com</span>
+      </h1>
+      <p class="hero-desc">
+        Automated collection and analysis of book data from the web.
+        Επίλεξε κατηγορίες, τρέξε scraping σε <strong>real-time</strong>,
+        και εξήγαγε τα αποτελέσματα σε <strong>CSV</strong> ή <strong>JSON</strong>.
+        Referenced against the <strong>BeautifulSoup</strong> framework.
+      </p>
+      <button class="btn btn-gold btn-lg" id="load-btn" onclick="loadCategories()">
+        Load Categories →
+      </button>
+    </div>
+    <div class="hero-meta">
+      <div class="meta-card">
+        <span class="label">Scraping Engine</span>
+        <div class="meta-val">BeautifulSoup · lxml</div>
+      </div>
+      <div class="meta-card">
+        <span class="label">Data Source</span>
+        <div class="meta-val">books.toscrape.com</div>
+      </div>
+      <div class="meta-card">
+        <span class="label">Export Formats</span>
+        <div class="meta-val">CSV · JSON</div>
+      </div>
+      <div class="meta-card">
+        <span class="label">Deliverable</span>
+        <div class="meta-val">Full Dataset + UI</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cats-panel" id="cat-panel" style="display:none">
+    <div style="border:1px solid var(--b1);border-radius:var(--radius-lg);background:var(--s1);padding:26px;margin-bottom:22px">
+      <div class="cats-hdr">
+        <span class="sec-label">Categories · <span id="cat-total">0</span> found</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-ghost" style="font-size:.7rem" onclick="selectAll()">Select All</button>
+          <button class="btn btn-ghost" style="font-size:.7rem" onclick="deselectAll()">Clear</button>
+        </div>
+      </div>
+      <div class="cats-grid" id="cat-grid"></div>
+    </div>
+    <div class="start-row">
+      <button class="btn btn-gold btn-lg" id="start-btn" onclick="startScraping()" disabled>
+        Run Scraper →
+      </button>
+      <span class="sel-note"><strong id="sel-count">0</strong> categories selected</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PROGRESS ══════════ -->
+<div id="progress-view" class="view">
+  <div class="prog-wrap">
+    <div class="term-bar">
+      <div class="term-dot" style="background:#C0392B"></div>
+      <div class="term-dot" style="background:#D4AC0D"></div>
+      <div class="term-dot" style="background:#27AE60"></div>
+      <span class="term-title mono">bookscraper.py — running</span>
+    </div>
+    <div class="prog-body">
+      <div class="spin-ring"></div>
+      <h2 class="prog-h">Scraping <em>in progress</em></h2>
+      <p class="prog-p">Collecting book data from books.toscrape.com<br>Please wait while the scraper runs.</p>
+      <div class="prog-track">
+        <div class="prog-fill" id="prog-fill" style="width:0%"></div>
+      </div>
+      <p class="prog-pct mono" id="prog-pct">initializing...</p>
+      <div class="prog-stats">
+        <div class="ps-card"><div class="ps-val" id="pc-books">0</div><div class="ps-lbl">Books</div></div>
+        <div class="ps-card"><div class="ps-val" id="pc-cats">0</div><div class="ps-lbl">Categories</div></div>
+        <div class="ps-card"><div class="ps-val" id="pc-time">0s</div><div class="ps-lbl">Elapsed</div></div>
+      </div>
+      <div class="prog-cur mono" id="prog-cur">
+        <span class="cur-key">status</span> &gt; <span class="cur-val">waiting...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ RESULTS ══════════ -->
+<div id="results-view" class="view">
+  <div class="res-hdr">
+    <div class="res-hdr-left">
+      <span class="label">Results</span>
+      <h2 class="res-title">Book <em>Dataset</em></h2>
+    </div>
+    <div class="res-hdr-right">
+      <button class="btn btn-ghost" onclick="showView('setup')">← New Scrape</button>
+      <button class="btn btn-outline" onclick="doExport('csv')">↓ CSV</button>
+      <button class="btn btn-outline" onclick="doExport('json')">↓ JSON</button>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <span class="label">Total Books</span>
+      <div class="stat-num" id="s-total">—</div>
+      <div class="stat-sub">scraped entries</div>
+    </div>
+    <div class="stat-card">
+      <span class="label">Avg. Price</span>
+      <div class="stat-num" id="s-price">—</div>
+      <div class="stat-sub">across all categories</div>
+    </div>
+    <div class="stat-card">
+      <span class="label">Avg. Rating</span>
+      <div class="stat-num" id="s-rating">—</div>
+      <div class="stat-sub">out of 5 stars</div>
+    </div>
+    <div class="stat-card">
+      <span class="label">In Stock</span>
+      <div class="stat-num" id="s-stock">—</div>
+      <div class="stat-sub">available now</div>
+    </div>
+  </div>
+
+  <div class="charts-row">
+    <div class="chart-card">
+      <span class="label">Rating Distribution</span>
+      <canvas id="rating-chart" height="150"></canvas>
+    </div>
+    <div class="chart-card">
+      <span class="label">Top 10 Categories</span>
+      <canvas id="cat-chart" height="150"></canvas>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="sidebar">
+      <div class="sb-hdr">
+        <span class="sb-title">Filters</span>
+        <button class="sb-clear" onclick="clearFilters()">reset</button>
+      </div>
+      <div class="fg">
+        <span class="label">Search</span>
+        <input class="f-input" id="f-search" type="text" placeholder="Book title..." oninput="debounce()">
+      </div>
+      <div class="fg">
+        <span class="label">Category</span>
+        <select class="f-input" id="f-cat" onchange="applyFilters()">
+          <option value="">All categories</option>
+        </select>
+      </div>
+      <div class="fg">
+        <span class="label">Price Range (£)</span>
+        <div class="price-row">
+          <input class="f-input" id="f-minp" type="number" placeholder="0" min="0" step="0.01" onchange="applyFilters()">
+          <span>—</span>
+          <input class="f-input" id="f-maxp" type="number" placeholder="∞" min="0" step="0.01" onchange="applyFilters()">
+        </div>
+      </div>
+      <div class="fg">
+        <span class="label">Min. Rating</span>
+        <div class="star-row" id="star-row">
+          <button class="star-btn on" data-r="0" onclick="setRating(0)">All</button>
+          <button class="star-btn" data-r="1" onclick="setRating(1)">1★</button>
+          <button class="star-btn" data-r="2" onclick="setRating(2)">2★</button>
+          <button class="star-btn" data-r="3" onclick="setRating(3)">3★</button>
+          <button class="star-btn" data-r="4" onclick="setRating(4)">4★</button>
+          <button class="star-btn" data-r="5" onclick="setRating(5)">5★</button>
+        </div>
+      </div>
+      <div class="fg">
+        <div class="tog-row">
+          <span class="label">In Stock Only</span>
+          <label class="toggle">
+            <input type="checkbox" id="f-stock" onchange="applyFilters()">
+            <span class="tog-sl"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="books-bar">
+        <div class="books-count"><strong id="f-count">0</strong> books found</div>
+        <select class="sort-sel" id="f-sort" onchange="applyFilters()">
+          <option value="title">Title A→Z</option>
+          <option value="price_asc">Price ↑</option>
+          <option value="price_desc">Price ↓</option>
+          <option value="rating_desc">Rating ↓</option>
+          <option value="rating_asc">Rating ↑</option>
+        </select>
+      </div>
+      <div class="books-grid" id="books-grid"></div>
+      <div class="pag" id="pag"></div>
+    </div>
+  </div>
+</div>
+
+</main>
+<div class="toast-shelf" id="toasts"></div>
+
+<script src="/static/shared/app.js"></script>
+<script src="/static/categories/categories.js"></script>
+<script src="/static/scraping/scraping.js"></script>
+<script src="/static/statistics/statistics.js"></script>
+<script src="/static/books/books.js"></script>
+<script src="/static/export/export.js"></script>
+</body>
+</html>

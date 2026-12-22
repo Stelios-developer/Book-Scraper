@@ -31,7 +31,7 @@
 
 ## 🖥️ Preview
 
-![BookScraper Dashboard](Screenshots/Dashboard%20of%20Book%20Scrapper.png)
+![BookScraper Dashboard](docs/screenshots/dashboard.png)
 
 > Dark warm background `#0C0C0A` · Golden amber accents `#C9A84C` · Space Mono numerals
 
@@ -77,7 +77,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 
 # 4. Run the app
-python app.py
+python -m bookscraper
 ```
 
 Then open **http://localhost:5000** in your browser.
@@ -130,11 +130,20 @@ All endpoints return JSON unless otherwise noted.
 
 ```
 book-scraper/
-├── app.py                  # Flask backend — scraping logic, SSE, REST API
+├── bookscraper/
+│   ├── app.py              # Flask app
+│   ├── categories/         # Category discovery
+│   ├── scraping/           # Scraping engine, jobs & SSE progress
+│   ├── books/              # Filtering, sorting & pagination
+│   ├── statistics/         # Totals & chart data
+│   ├── export/             # CSV & JSON export
+│   ├── shared/             # Scraper state & HTTP session
+│   ├── static/             # Frontend scripts per feature, and styles
+│   └── templates/          # Page markup
+├── docs/                   # Greek guide & screenshots
 ├── requirements.txt        # Python dependencies
-├── .gitignore
-└── templates/
-    └── index.html          # Single-page frontend (HTML + CSS + JS)
+├── LICENSE
+└── README.md
 ```
 
 ---
