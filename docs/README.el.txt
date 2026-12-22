@@ -20,7 +20,7 @@ books.toscrape.com, με Python backend (Flask + BeautifulSoup)
 ΕΚΚΙΝΗΣΗ
 ──────────────────────────────────────────────────────
 
-   python app.py
+   python -m bookscraper
 
    Η εφαρμογή θα τρέξει στο:
    👉  http://localhost:5000
@@ -47,11 +47,18 @@ books.toscrape.com, με Python backend (Flask + BeautifulSoup)
 ──────────────────────────────────────────────────────
 
 BookScraper/
-├── app.py              ← Flask backend + scraping engine
-├── requirements.txt    ← Python dependencies
-├── README.txt          ← Αυτό το αρχείο
-└── templates/
-    └── index.html      ← Modern UI (HTML + CSS + JS)
+├── bookscraper/        ← Η εφαρμογή, ένας φάκελος ανά λειτουργία
+│   ├── categories/     ← Κατηγορίες
+│   ├── scraping/       ← Scraping engine + SSE
+│   ├── books/          ← Φίλτρα και σελιδοποίηση
+│   ├── statistics/     ← Στατιστικά
+│   ├── export/         ← CSV και JSON
+│   ├── shared/         ← Κοινή κατάσταση και HTTP
+│   ├── static/         ← JavaScript και CSS
+│   └── templates/      ← HTML
+├── docs/
+│   └── README.el.txt   ← Αυτό το αρχείο
+└── requirements.txt    ← Python dependencies
 
 ──────────────────────────────────────────────────────
 API ENDPOINTS
